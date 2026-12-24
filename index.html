@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sixteen islands, 100 years</title>
+<meta name="description" content="A thought experiment, not evidence. Sixteen political and economic systems start from the same island and face the same random events for 100 years.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f8f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d181d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/page.css">
+</head>
+<body>
+<main class="page">
+
+  <header class="opening">
+    <h1>Sixteen islands, <span>100 years</span></h1>
+    <p class="caution"><strong>This is a thought experiment, not evidence.</strong> The author chose every number and every rule. Change the numbers, and the order can change.</p>
+    <p>Sixteen political and economic systems start from the same island. They face the same random events for a century.</p>
+    <noscript><p class="caution">This page needs JavaScript to run the model and draw the islands.</p></noscript>
+  </header>
+
+  <section class="sheet" id="sheet" aria-label="Map and timeline">
+    <div class="map" id="map" tabindex="0" role="group" aria-label="Map of the sixteen islands">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="log" id="log">
+        <p class="year" aria-hidden="true">Year <strong id="year-now">0</strong></p>
+        <div class="news" data-longest="Year 100 Corruption scandal. Island 1, Free-market capitalism, collapses."><p><strong id="news-year"></strong> <span id="news-text"></span></p></div>
+      </div>
+      <div class="foot" id="foot">
+        <button type="button" class="caption" id="caption"><span class="disc" id="caption-number">1</span><span id="caption-name"></span><span class="unseen">, more about it below</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5l5 5 5-5"/></svg></button>
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button type="button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11"/></svg></button>
+          <button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11"/></svg></button>
+          <button type="button" id="zoom-all">All</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="timeline">
+      <div class="scale" aria-hidden="true"></div>
+      <svg id="ticks" viewBox="0 0 1000 20" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="decades" aria-hidden="true"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span><span>60</span><span>70</span><span>80</span><span>90</span><span>100</span></div>
+      <input type="range" id="year" min="0" max="100" step="1" value="0" aria-label="Year">
+    </div>
+
+    <div class="deck">
+      <button type="button" class="main" id="play">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="to-play" d="M4 2.5v11l9-5.5z"/><path class="to-pause" d="M3.5 3h3v10h-3zM9.5 3h3v10h-3z"/></svg>
+        <span id="play-text">Play</span>
+      </button>
+      <fieldset class="speed">
+        <legend class="unseen">Speed</legend>
+        <label><input type="radio" name="speed" value="2"><span>Slow</span></label>
+        <label><input type="radio" name="speed" value="4" checked><span>Normal</span></label>
+        <label><input type="radio" name="speed" value="10"><span>Fast</span></label>
+      </fieldset>
+      <button type="button" id="new-history">New history</button>
+      <button type="button" id="copy">Copy link</button>
+    </div>
+    <p class="link-box" id="link-box" hidden><label for="link">Link to this history</label><input id="link" readonly></p>
+    <p class="hint howto" id="disk-note" hidden>This page was opened from disk, so the link works on this device only.</p>
+    <p class="hint howto" id="howto">Swipe or drag the map sideways to spin it. Tap an island to fly there.</p>
+    <p class="hint howto" id="flat-note" hidden>3D graphics are not available here, so the islands are drawn flat. Every other control works. Tap an island to zoom in.</p>
+    <p class="unseen" id="say" role="status"></p>
+  </section>
+
+  <div class="notes">
+
+    <section aria-labelledby="key-title">
+      <h2 id="key-title">How to read an island</h2>
+      <p>Every island shows five measures, from 0 to 100. The left drawing has a low value, the right one a high value.</p>
+      <ul class="key" id="key"></ul>
+      <p class="hint">A number stands above each island. It is magenta on the selected island and blue on the one you compare it with. It turns red during a collapse, except on the selected island. On the timeline, the upper ticks are shared events. The red ticks below them are years in which an island collapsed.</p>
+    </section>
+
+    <section aria-labelledby="matters-title">
+      <h2 id="matters-title">What matters to you?</h2>
+      <p>Weigh the five measures from 0 to 10. A system’s score is their weighted average. No order here is the right one: it follows from your weights and the author’s numbers.</p>
+      <div class="dials" id="weights"></div>
+      <p class="hint" id="weights-note" hidden>All weights are 0, so the score is the plain average of the five measures.</p>
+      <h3 id="ranking-year">Ranking in year 0</h3>
+      <p class="hint">Tap a system to fly to its island.</p>
+      <ol class="ranking" id="ranking" aria-labelledby="ranking-year"></ol>
+    </section>
+
+    <section class="system" id="system" aria-labelledby="system-title">
+      <h2 id="system-title">Selected system</h2>
+      <div class="chooser"><select id="selected" aria-labelledby="system-title"></select></div>
+      <p id="about"></p>
+      <p class="record" id="record" hidden></p>
+
+      <h3 id="bars-year">In year 0</h3>
+      <ul class="bars" id="bars"></ul>
+      <p class="hint" id="bars-note" hidden></p>
+      <p id="collapses"></p>
+
+      <h3>Score over 100 years</h3>
+      <div class="reading">
+        <span id="chart-year">Year 0</span>
+        <ul id="legend"></ul>
+      </div>
+      <div id="chart"></div>
+      <p class="hint signs"><span><svg viewBox="0 0 14 14" class="sign-fall" aria-hidden="true"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg>collapse</span><span><svg viewBox="0 0 14 14" class="sign-event" aria-hidden="true"><path d="M7 3v8"/></svg>shared event</span></p>
+      <p class="with"><label for="compared">Compare with</label><select id="compared"></select></p>
+
+      <h3>Assumptions</h3>
+      <p class="hint">These seven numbers are opinions, not measurements. Change one, and this island’s century is worked out again. The other fifteen stay as they are.</p>
+      <div class="dials" id="assumptions"></div>
+      <p class="undo"><button type="button" id="reset">Reset</button><span class="hint" id="changed"></span></p>
+
+      <div id="steps-panel">
+        <h3>Which assumption matters most?</h3>
+        <p class="hint">Each assumption moves one step down and one step up, over the same 200 random centuries. The bars show the change in the average final score. The assumption whose changes are largest on average comes first.</p>
+        <p id="steps-answer" role="status"></p>
+        <ul class="steps" id="steps"></ul>
+      </div>
+
+      <h3>What happened here</h3>
+      <p class="hint">All islands get the same events, in sizes from 0.6 to 1.4. The number on the right is the effect on this island’s score. It compares the year with and without the event. A rebuild lifts stability to 38, so a collapse can raise the score while wealth and equality fall.</p>
+      <p id="chronicle-empty">Nothing yet.</p>
+      <ol class="chronicle" id="chronicle"></ol>
+      <button type="button" id="chronicle-more" aria-controls="chronicle" hidden>Show all</button>
+    </section>
+
+    <section aria-labelledby="invented-title">
+      <h2 id="invented-title">Three invented systems</h2>
+      <p>These are untested proposals, not established systems. Each one has a main risk.</p>
+      <ul class="invented" id="invented"></ul>
+    </section>
+
+    <section aria-labelledby="luck-title">
+      <h2 id="luck-title">Was it just luck?</h2>
+      <p>One century can be lucky. This runs 200 random centuries with your weights and assumptions. The results describe the model. They are not predictions.</p>
+      <p class="run"><button type="button" class="main" id="luck-run">Run 200 centuries</button><progress id="luck-progress" max="200" value="0" aria-label="Centuries done" hidden></progress></p>
+      <p class="hint" id="luck-status" role="status">Not run yet.</p>
+      <p class="hint" id="luck-help" hidden>The upright mark is a system’s average final score. The line holds the middle 80% of its scores. All systems share each century’s events, so two of them can keep their order even where their lines overlap. Every run uses the same 200 centuries, so any change comes from your settings. Collapses are counted per century.</p>
+      <table class="luck" id="luck-table" role="table" hidden>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">System</th>
+            <th role="columnheader" scope="col">Average</th>
+            <th role="columnheader" scope="col">Collapses</th>
+            <th role="columnheader" scope="col"><span class="axis" aria-hidden="true"><span>0</span><span>50</span><span>100</span></span>Middle 80%</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup"></tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="limits-title">
+      <h2 id="limits-title">What this can’t tell you</h2>
+      <ul class="limits">
+        <li><strong>How real societies work.</strong> They do not fit in seven numbers, and the author chose the numbers.</li>
+        <li><strong>Whether the rules are right.</strong> The model assumes that unchecked power breeds corruption, and that freedom and equality help stability. This tilts the results towards democracies with safety nets.</li>
+        <li><strong>Whether an invented system would work.</strong> Systems 11 to 16 are untested, and their numbers are probably too kind. One of them, the Commonwealth Model, usually comes first at equal weights. It was written to combine the best parts of others.</li>
+        <li><strong>What communism would be.</strong> The communist ideal is scored the way its supporters imagine it. Critics dispute that account.</li>
+        <li><strong>What a system costs in lives.</strong> Fascist and Soviet-style regimes killed millions of people. No score on this page shows that.</li>
+      </ul>
+    </section>
+
+  </div>
+</main>
+
+<script src="js/vendor/three.min.js"></script>
+<script src="js/systems.js"></script>
+<script src="js/model.js"></script>
+<script src="js/address.js"></script>
+<script src="js/look.js"></script>
+<script src="js/drawing.js"></script>
+<script src="js/sea.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/flatmap.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/ui-ranking.js"></script>
+<script src="js/ui-system.js"></script>
+<script src="js/ui-trials.js"></script>
+<script src="js/ui-notes.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

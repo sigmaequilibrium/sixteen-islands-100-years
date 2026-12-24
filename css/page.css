@@ -1,0 +1,515 @@
+/*
+ * The look is that of a nautical chart: white paper, blue-black ink, shallow water
+ * as a pale tint, a graduated scale along the edge, and magenta for what the chart
+ * wants to point out. At night the paper turns dark, as it does on a ship's screen.
+ */
+
+@font-face {
+  font-family: "Radio Canada";
+  src: url("../fonts/radio-canada-latin.woff2") format("woff2");
+  font-weight: 300 700;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --paper: #f3f8f9;
+  --tint: #e0edf1;
+  --ink: #13252d;
+  --soft: #4a626c;
+  --line: #c6d7dd;
+  --edge: #6f8a95;
+  --mark: #a3195b; /* the selected system, and whatever can be used */
+  --mark-fill: #a3195b;
+  --other: #0b66a8; /* the system it is compared with */
+  --fall: #c22a1f; /* a collapse */
+  --sea: #12707c;
+  --side: 20px; /* space beside the text on a phone; half a slider thumb */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0d181d;
+    --tint: #182a32;
+    --ink: #e4eef1;
+    --soft: #9fb5be;
+    --line: #2b424c;
+    --edge: #6b8793;
+    --mark: #e85f9f;
+    --mark-fill: #b92d6d;
+    --other: #45a5dc;
+    --fall: #ff7b68;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1rem/1.5 "Radio Canada", system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3, p, ul, ol, fieldset { margin: 0; }
+h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
+h1 { font-size: 1.72rem; font-weight: 700; font-stretch: 84%; letter-spacing: -0.01em; }
+h2 { font-size: 1.6rem; font-weight: 700; font-stretch: 90%; margin-bottom: 12px; }
+h3 { font-size: 1.15rem; font-weight: 700; margin: 34px 0 8px; }
+ul, ol { padding: 0; list-style: none; }
+p, .limits li { max-width: 68ch; }
+p + p { margin-top: 10px; }
+strong { font-weight: 700; }
+.hint { font-size: 0.94rem; color: var(--soft); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 3px; }
+
+/* ---------- Buttons and choices ---------- */
+
+button, select, input { font: inherit; color: inherit; }
+
+button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--edge);
+  border-radius: 3px;
+  background: var(--paper);
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:hover { background: var(--tint); }
+button.main { border-color: var(--mark-fill); background: var(--mark-fill); color: #fff; }
+button.main:hover { filter: brightness(1.12); }
+button[aria-disabled="true"] { border-color: var(--line); background: none; color: var(--soft); cursor: default; filter: none; }
+button svg { width: 16px; height: 16px; fill: currentColor; }
+
+select {
+  appearance: none;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 44px 0 14px;
+  border: 1.5px solid var(--edge);
+  border-radius: 3px;
+  background: no-repeat right 14px center / 14px var(--paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9' fill='none' stroke='%236f8a95' stroke-width='2.2'%3E%3Cpath d='M1.5 1.5L7 7l5.5-5.5'/%3E%3C/svg%3E");
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.disc {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ---------- Opening ---------- */
+
+.opening { padding: 16px var(--side) 14px; }
+.opening h1 { margin-bottom: 10px; }
+.caution {
+  margin-bottom: 10px;
+  padding: 8px 12px 9px;
+  max-width: none;
+  border: 1.5px dashed var(--mark);
+  font-size: 0.97rem;
+  line-height: 1.42;
+}
+.caution strong { color: var(--mark); }
+
+/* ---------- Map ---------- */
+
+.map {
+  position: relative;
+  height: clamp(min(25rem, 75vh), 60vh, 620px);
+  background: var(--sea);
+  color: #fff;
+  overflow: hidden;
+  overflow: clip; /* unlike hidden, this never scrolls */
+}
+.map:focus-visible, .map :focus-visible { outline-color: #fff; }
+.map:focus-visible { outline-offset: -5px; }
+.map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.map canvas:active { cursor: grabbing; }
+
+/* The log lies on open sea. The camera keeps the islands below it in All view. */
+.log {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 78px;
+  padding: 5px var(--side) 14px;
+  background: linear-gradient(#12707c 78%, #12707c00);
+  pointer-events: none;
+}
+.year { flex: none; font-weight: 600; line-height: 1; }
+.year strong { display: inline-block; min-width: 1.75em; margin-left: 2px; font-size: min(2.9rem, 11.5vw); font-weight: 700; font-stretch: 88%; letter-spacing: -0.02em; }
+/* The longest news stands behind the real one, unseen. So the log always has room for
+ * it, and does not change its height while the century plays. */
+.news { flex: 1 1 9rem; display: grid; align-items: center; font-size: 0.9rem; line-height: 1.3; }
+.news::before { content: attr(data-longest); visibility: hidden; }
+.news::before, .news p { grid-area: 1 / 1; }
+
+.foot {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 6px 10px 10px;
+  pointer-events: none;
+}
+.foot button { border: 0; border-radius: 3px; background: #0c4650; color: #fff; pointer-events: auto; }
+.foot button:hover { background: #0a3841; }
+.caption { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 4px 13px 4px 8px; line-height: 1.15; text-align: left; }
+.caption .disc { background: #a3195b; color: #fff; }
+.caption svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
+.zoom { display: flex; flex: none; gap: 2px; }
+.zoom button { min-width: 44px; padding: 0 11px; }
+.zoom button svg { display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; }
+.foot .zoom button[aria-disabled="true"] { background: #0c465099; color: #ffffffb3; }
+
+/* ---------- Timeline ---------- */
+
+.timeline { position: relative; height: 62px; margin: 0 24px; }
+.scale {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  border: solid var(--ink);
+  border-width: 0 1.5px 1.5px;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 10%, var(--paper) 10% 20%);
+}
+#ticks { position: absolute; top: 13px; left: 0; width: 100%; height: 14px; overflow: visible; }
+#ticks path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.tick-event { stroke: var(--ink); }
+.tick-fall { stroke: var(--fall); }
+.decades { position: absolute; top: 32px; left: 0; width: 100%; font-size: min(0.86rem, max(13px, 3.9vw)); color: var(--soft); }
+.decades span { position: absolute; transform: translateX(-50%); }
+.decades span:nth-child(2) { left: 10%; } .decades span:nth-child(3) { left: 20%; }
+.decades span:nth-child(4) { left: 30%; } .decades span:nth-child(5) { left: 40%; }
+.decades span:nth-child(6) { left: 50%; } .decades span:nth-child(7) { left: 60%; }
+.decades span:nth-child(8) { left: 70%; } .decades span:nth-child(9) { left: 80%; }
+.decades span:nth-child(10) { left: 90%; } .decades span:nth-child(11) { left: 100%; }
+
+/* Every slider has a thumb 40 px wide, so it is easy to catch, and reaches half a
+ * thumb beyond its scale, so that the thumb's middle sits exactly on the value. */
+input[type="range"] {
+  --thumb: none;
+  appearance: none;
+  position: absolute;
+  left: -20px;
+  width: calc(100% + 40px);
+  height: 44px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+}
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 40px; height: 44px; border: 0; background: var(--thumb); cursor: grab; }
+input[type="range"]::-moz-range-thumb { width: 40px; height: 44px; border: 0; border-radius: 0; background: var(--thumb); cursor: grab; }
+input[type="range"]:focus-visible { outline-offset: -3px; }
+
+.timeline input {
+  top: -11px;
+  height: 58px;
+  --thumb: linear-gradient(var(--mark), var(--mark)) center 6px / 4px 30px no-repeat,
+    radial-gradient(circle at 50% 15px, var(--mark) 8.5px, var(--paper) 9px 11px, transparent 11.5px);
+}
+.timeline input::-webkit-slider-thumb { height: 58px; }
+.timeline input::-moz-range-thumb { height: 58px; }
+
+/* ---------- Deck ---------- */
+
+.deck { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px var(--side) 0; }
+.deck > * { flex: 1 1 auto; }
+#play { display: flex; justify-content: center; align-items: center; gap: 8px; min-width: 108px; }
+#play .to-pause, #play.playing .to-play { display: none; }
+#play.playing .to-pause { display: inline; }
+
+.speed { display: flex; min-width: 0; padding: 0; border: 1.5px solid var(--edge); border-radius: 3px; }
+.speed label { position: relative; flex: 1; font-weight: 600; }
+.speed label + label { border-left: 1.5px solid var(--edge); }
+.speed input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.speed span { display: grid; place-items: center; min-height: 44px; padding: 0 11px; }
+.speed input:hover + span { background: var(--tint); }
+.speed input:checked + span { background: var(--ink); color: var(--paper); }
+.speed input:focus-visible + span { outline: 3px solid var(--mark); outline-offset: 2px; }
+
+.howto { padding: 10px var(--side) 0; }
+.link-box { display: flex; align-items: center; gap: 10px; padding: 12px var(--side) 0; }
+.link-box label { flex: none; }
+.link-box input { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border: 1.5px solid var(--edge); border-radius: 3px; background: var(--paper); }
+
+/* ---------- Panels ---------- */
+
+.notes { container-type: inline-size; padding: 0 var(--side) 64px; }
+.notes > section { padding-top: 48px; }
+
+/* The rows of these lists change places or are written again. Without this line the
+ * browser scrolls the page to follow a row that has moved. */
+.ranking, .chronicle, .steps, .luck { overflow-anchor: none; }
+
+/* Colours of a drawn island, in the key and on the flat map. */
+.shallow { fill: #54bdb2; }
+.wall-back { fill: #3b3a46; }
+.wall-front { fill: #5d5a66; }
+.house { fill: #fdf6ea; }
+.house-shade { fill: #d6c9b8; }
+.roof { fill: #5b6d92; }
+.roof-shade { fill: #3d4b6b; }
+.crown { fill: #1f5b3d; }
+.trunk { fill: #5a4633; }
+.smoke { fill: #a79d98; fill-opacity: 0.85; }
+
+.key { display: grid; gap: 8px 36px; margin: 18px 0; }
+.key li { display: grid; grid-template-columns: minmax(0, 1fr) min(29%, 140px) min(29%, 140px); align-items: center; gap: 6px; }
+.key p { font-size: 0.97rem; line-height: 1.35; }
+.key strong { display: block; font-size: 1.06rem; }
+.key svg { width: 100%; overflow: visible; }
+
+.dials { display: grid; gap: 6px 36px; margin: 14px 0; }
+.dial { display: grid; grid-template-columns: 1fr auto; align-items: baseline; align-content: start; }
+.dial label { font-weight: 600; }
+.dial output { font-size: 1.1rem; font-weight: 700; }
+.dial.changed output { color: var(--mark); }
+.dial-track { grid-column: 1 / -1; position: relative; height: 40px; }
+/* The line comes before the slider, so it lies under it and leaves every point to it. */
+.dial-track::before { content: ""; position: absolute; inset: 19px 0 auto; height: 4px; background: linear-gradient(90deg, var(--mark) calc(100% * var(--part)), var(--line) 0); }
+.dial.changed .dial-track { background: linear-gradient(var(--edge), var(--edge)) calc(100% * var(--usual)) 9px / 2px 24px no-repeat; }
+.dial input { top: -1px; --thumb: radial-gradient(circle, var(--mark) 9px, var(--paper) 9.5px 11.5px, transparent 12px); }
+.dial-help { grid-column: 1 / -1; margin: -4px 0 8px; font-size: 0.94rem; line-height: 1.35; color: var(--soft); }
+
+.ranking { margin-top: 8px; }
+.ranking li { position: relative; background: var(--paper); }
+.ranking button {
+  display: grid;
+  grid-template-columns: 1.5em 26px minmax(0, 1fr) 21% 2.4em;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+.ranking button:hover { background: none; }
+.ranking button:hover .name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.ranking .selected .name { color: var(--mark); }
+.ranking .place { text-align: right; color: var(--soft); }
+.ranking .name { line-height: 1.2; font-weight: 600; }
+.ranking small { display: block; font-size: 0.86rem; font-weight: 400; font-stretch: 84%; color: var(--soft); }
+.ranking .score { text-align: right; font-weight: 600; }
+.bar { position: relative; display: block; height: 10px; background: var(--tint); }
+.bar i { position: absolute; inset: 0; background: var(--edge); transform-origin: left; }
+.ranking .selected .bar i { background: var(--mark); }
+.ranking .selected .disc { background: var(--mark-fill); color: #fff; }
+.ranking .compared:not(.selected) .bar i { background: var(--other); }
+.ranking .compared:not(.selected) .disc { background: var(--other); color: var(--paper); }
+
+.chooser select { min-height: 56px; font-size: 1.35rem; font-weight: 700; font-stretch: 90%; }
+#about { margin-top: 14px; }
+.record { padding-left: 14px; border-left: 3px solid var(--ink); }
+
+.bars li { display: grid; grid-template-columns: 6em 1fr 2em; align-items: center; gap: 10px; padding: 5px 0; }
+.bars .bar { height: 14px; }
+.bars .bar i { background: var(--mark); }
+.bars .bar b { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; background: var(--other); box-shadow: 0 0 0 1.5px var(--paper); }
+.bars .value { text-align: right; font-weight: 600; }
+.bars + .hint, #collapses { margin-top: 8px; }
+#collapses { min-height: 3em; } /* two lines, so that a longer text does not move the sliders below */
+
+.reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; margin-bottom: 6px; }
+.reading > span { min-width: 4.6em; font-weight: 700; }
+.reading ul { display: contents; }
+.reading li { display: flex; align-items: baseline; gap: 7px; }
+.swatch { align-self: center; width: 18px; height: 3px; background: var(--mark); }
+.compared .swatch { background: var(--other); }
+.chart { display: block; width: 100%; overflow: visible; touch-action: pan-y pinch-zoom; cursor: crosshair; }
+.chart text { font-size: 13px; fill: var(--soft); }
+.chart .grid line { stroke: var(--line); stroke-width: 1; }
+.chart .events, .sign-event path { fill: none; stroke: var(--ink); stroke-width: 2; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.chart .line.selected { stroke: var(--mark); }
+.chart .line.compared { stroke: var(--other); }
+.chart .cursor { stroke: var(--ink); stroke-width: 1; }
+.chart circle { stroke: var(--paper); stroke-width: 2; }
+.chart circle.selected { fill: var(--mark); }
+.chart circle.compared { fill: var(--other); }
+.chart .crosses path, .sign-fall path { fill: none; stroke: var(--fall); stroke-width: 2.4; }
+.chart .crosses .ring { stroke: var(--paper); stroke-width: 6; }
+.signs { display: flex; gap: 18px; margin-top: 4px; }
+.signs span { display: flex; align-items: center; gap: 6px; }
+.signs svg { width: 14px; height: 14px; }
+.with { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; max-width: none; margin-top: 12px; }
+.with label { flex: none; font-weight: 600; }
+.with select { flex: 1 1 250px; width: auto; min-width: 0; }
+
+.chronicle { margin-top: 12px; }
+.chronicle li { display: grid; grid-template-columns: 2em 1fr auto; gap: 0 12px; padding: 7px 0; }
+.chronicle .when { font-weight: 700; text-align: right; }
+.chronicle .what { line-height: 1.35; }
+.chronicle .what strong { display: block; font-weight: 600; }
+.chronicle .what span { font-size: 0.94rem; color: var(--soft); }
+.chronicle .effect { font-weight: 600; }
+.chronicle .collapse strong { color: var(--fall); }
+#chronicle-more { margin-top: 8px; }
+
+.undo { display: flex; align-items: center; gap: 14px; }
+
+.steps { margin-top: 12px; transition: opacity 0.2s; }
+.steps.stale, .luck.stale { opacity: 0.5; }
+.steps li { padding: 8px 0; }
+.steps small { margin-left: 5px; font-size: 0.94rem; color: var(--soft); }
+.step { display: grid; grid-template-columns: 3.4em 1fr; align-items: center; min-height: 24px; }
+.step .to { font-size: 0.94rem; color: var(--soft); }
+.plot { display: grid; grid-template-columns: 1fr 1fr; background: linear-gradient(var(--edge), var(--edge)) center / 1.5px 100% no-repeat; }
+.plot span { display: flex; align-items: center; gap: 7px; font-size: 0.94rem; }
+.plot i { width: calc((100% - 3.4em) * var(--size)); min-width: 1px; height: 12px; background: var(--mark); }
+.plot .less { grid-column: 1; flex-direction: row-reverse; }
+.plot .more { grid-column: 2; }
+
+.invented { display: grid; gap: 32px; margin-top: 24px; }
+.invented li { display: grid; grid-template-columns: 84px 1fr; gap: 18px; }
+.invented h3 { margin: 0 0 6px; }
+.invented button { display: inline-flex; align-items: center; gap: 7px; margin-top: 12px; padding-right: 9px; }
+.chartlet { width: 100%; }
+.chartlet .land { fill: #d9a83e; }
+
+.run { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+.run progress { flex: 1; max-width: 240px; accent-color: var(--mark); }
+#luck-status { margin-top: 8px; }
+.warn { color: var(--ink); font-weight: 600; }
+/* Two lines for each system: its numbers, and its range on a scale from 0 to 100. */
+.luck { display: block; margin-top: 14px; text-align: left; transition: opacity 0.2s; }
+.luck thead, .luck tbody { display: block; }
+.luck tr { display: grid; grid-template-columns: minmax(0, 1fr) 4rem 5rem; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.luck thead tr { border: 0; padding-bottom: 5px; }
+.luck th, .luck td { padding: 0; }
+.luck thead th { font-size: 0.88rem; font-weight: 400; color: var(--soft); }
+.luck tbody th { display: flex; align-items: center; gap: 9px; line-height: 1.2; font-weight: 600; }
+.luck :is(th, td):is(:nth-child(2), :nth-child(3)) { text-align: right; }
+.luck td:nth-child(2) { font-weight: 700; }
+.luck :is(th, td):nth-child(4) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 5.8rem; align-items: center; gap: 12px; margin-top: 4px; text-align: right; }
+.luck td:nth-child(4) { font-size: 0.94rem; color: var(--soft); }
+.axis { display: flex; }
+.axis span { flex: 1 1 0; }
+.axis span:nth-child(1) { text-align: left; }
+.axis span:nth-child(2) { text-align: center; }
+.range { position: relative; height: 14px; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(25% - 0.25px)); }
+.range i { position: absolute; top: 5px; left: calc(100% * var(--low)); width: calc(100% * (var(--high) - var(--low))); height: 4px; background: var(--edge); }
+.range b { position: absolute; top: 0; left: calc(100% * var(--average)); width: 4px; height: 14px; margin-left: -2px; background: var(--ink); }
+
+.limits { display: grid; gap: 14px; }
+
+/* On a very narrow screen, or with large text, bars and drawings go below the words. */
+@container (max-width: 19.5em) {
+  .key { gap: 20px; }
+  .key li { grid-template-columns: 1fr 1fr; }
+  .key p { grid-column: 1 / -1; }
+  .ranking button { grid-template-columns: 1.4em 26px minmax(0, 1fr) auto; gap: 4px 7px; padding: 7px 0; }
+  .ranking .name { font-stretch: 84%; }
+  .ranking .score { grid-area: 1 / 4; }
+  .ranking .bar { grid-area: 2 / 3 / 3 / 5; }
+  .chooser select { padding: 0 36px 0 10px; font-size: 1.15rem; font-stretch: 84%; }
+  .invented li { grid-template-columns: 56px 1fr; gap: 14px; }
+}
+@container (max-width: 16.5em) {
+  .luck tr { grid-template-columns: 1fr 1fr; }
+  .luck th:first-child { grid-column: 1 / -1; }
+}
+
+/* Where the panels are wide, a tablet or a large screen, their rows take one line. */
+@container (min-width: 38.75em) {
+  .dials { grid-template-columns: 1fr 1fr; }
+  .ranking button { grid-template-columns: 1.5em 26px minmax(0, 14rem) 1fr 2.4em; }
+  .luck tr { grid-template-columns: minmax(0, 14rem) 3.6rem 5rem minmax(0, 1fr); column-gap: 8px; padding: 7px 0; }
+  .luck :is(th, td):nth-child(4) { grid-column: auto; margin: 0 0 0 16px; }
+}
+@container (min-width: 42.5em) {
+  .key { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- Flat map ---------- */
+
+.flat canvas { display: none; }
+.flat-sheet { position: absolute; display: grid; transition: transform 0.5s; }
+.flat .tile { display: grid; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: #fff; }
+.flat .tile:focus-visible { outline-width: calc(3px * var(--shrink)); outline-offset: -3px; }
+.flat .tile svg { width: 100%; height: 100%; min-height: 0; fill: initial; overflow: visible; }
+/* On a small map the numbers are drawn larger. They grow away from the edge of the tile. */
+.marker > * { --aside: calc(1.65px * (var(--grow) - 1)); transform: translate(var(--aside), var(--aside)) scale(calc(var(--shrink) * var(--grow))); transition: transform 0.5s; }
+.marker circle { fill: #fff; }
+.marker text { font-weight: 700; fill: #13252d; }
+.compared .marker circle { fill: #0b66a8; }
+.collapsing .marker circle { fill: #d02f16; }
+.selected .marker circle { fill: #a3195b; }
+:is(.selected, .compared, .collapsing) .marker circle { stroke: #fff; stroke-width: 0.16px; }
+:is(.selected, .compared, .collapsing) .marker text { fill: #fff; }
+
+/* ---------- Wider screens ---------- */
+
+@media (min-width: 640px) {
+  :root { --side: 32px; }
+  h1 { font-size: 2.4rem; }
+  .map { height: clamp(340px, 62vh, 700px); }
+  .log { column-gap: 24px; }
+  .news { font-size: 0.97rem; }
+  .timeline { margin: 0 36px; }
+  .deck > * { flex: 0 1 auto; }
+}
+
+/* A phone on its side has little height, so the log takes less of it. */
+@media (min-width: 640px) and (max-height: 600px) {
+  .log { min-height: 54px; padding: 4px var(--side) 8px; }
+  .year strong { font-size: 2rem; }
+}
+
+/* The sea fills the right side and stays in view. The text scrolls beside it. On a tall
+   window the islands would be small there, so the sea stays above the text. */
+@media (min-width: 1000px) and (min-aspect-ratio: 1/1) {
+  .page { display: grid; grid-template: auto 1fr / minmax(460px, 37vw) minmax(0, 1fr); }
+  .opening { padding-top: 34px; }
+  h1 { font-size: 3rem; line-height: 1.02; }
+  h1 span { display: block; }
+  .sheet { grid-area: 1 / 2 / 3 / 3; position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; height: 100vh; height: 100svh; min-height: 560px; padding-bottom: 14px; }
+  .map { flex: 1; min-height: 0; height: auto; }
+  .notes { grid-column: 1; }
+}
+
+/* High-contrast modes remove background colours, and with them sliders and bars. */
+@media (forced-colors: active) {
+  input, .map, .scale, .dial-track, .disc, .bar, .swatch, .plot, .range { forced-color-adjust: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+}
